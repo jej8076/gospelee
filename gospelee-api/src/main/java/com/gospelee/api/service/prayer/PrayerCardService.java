@@ -324,7 +324,8 @@ public class PrayerCardService {
     PrayerAccess.requireParticipant(account, setting);
     LocalDateTime now = LocalDateTime.now();
     PrayerTreeEvent event = settingService.getTreeEvent(account.getEcclesiaUid());
-    if (!event.isRunning(now)) {
+    // 크리스마스 기간에는 교회별 트리 이벤트 설정과 상관없이 트리를 보여 준다
+    if (!event.isRunning(now) && !settingService.isChristmas(now)) {
       throw new IllegalArgumentException("지금 진행 중인 트리 이벤트가 없어요.");
     }
 

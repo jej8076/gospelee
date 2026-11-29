@@ -81,6 +81,13 @@ public final class PrayerDTOs {
 
   }
 
+  /**
+   * 포도 전체 크리스마스 연출. enabled 는 서버가 지금 기간 안인지 판단한 값이다 (앱은 기기 시계를 믿지 않는다)
+   */
+  public record ChristmasValues(boolean enabled, LocalDateTime startAt, LocalDateTime endAt) {
+
+  }
+
   /** 앱이 받는 설정. 성도에게 필요한 값만 담는다 */
   public record AppSettingResponse(
       boolean enabled,
@@ -91,7 +98,8 @@ public final class PrayerDTOs {
       ScopeMode scopeMode,
       ResponderVisibility responderVisibility,
       boolean cheerEnabled,
-      TreeEventValues treeEvent) {
+      TreeEventValues treeEvent,
+      ChristmasValues christmas) {
 
   }
 

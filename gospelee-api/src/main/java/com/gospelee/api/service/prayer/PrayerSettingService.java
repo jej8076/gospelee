@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gospelee.api.dto.account.AccountAuthDTO;
 import com.gospelee.api.dto.prayer.PrayerDTOs.AdminSettingResponse;
 import com.gospelee.api.dto.prayer.PrayerDTOs.AppSettingResponse;
+import com.gospelee.api.dto.prayer.PrayerDTOs.ChristmasValues;
 import com.gospelee.api.dto.prayer.PrayerDTOs.HistoryItem;
 import com.gospelee.api.dto.prayer.PrayerDTOs.SettingRequest;
 import com.gospelee.api.dto.prayer.PrayerDTOs.SettingValues;
@@ -12,9 +13,11 @@ import com.gospelee.api.dto.prayer.PrayerDTOs.TreeEventRequest;
 import com.gospelee.api.dto.prayer.PrayerDTOs.TreeEventValues;
 import com.gospelee.api.entity.Account;
 import com.gospelee.api.entity.PrayerSetting;
+import com.gospelee.api.entity.PrayerSeasonEvent;
 import com.gospelee.api.entity.PrayerSettingHistory;
 import com.gospelee.api.entity.PrayerTreeEvent;
 import com.gospelee.api.repository.jpa.account.AccountRepository;
+import com.gospelee.api.repository.jpa.prayer.PrayerSeasonEventRepository;
 import com.gospelee.api.repository.jpa.prayer.PrayerSettingHistoryRepository;
 import com.gospelee.api.repository.jpa.prayer.PrayerSettingRepository;
 import com.gospelee.api.repository.jpa.prayer.PrayerTreeEventRepository;
@@ -48,6 +51,7 @@ public class PrayerSettingService {
   private final PrayerSettingRepository settingRepository;
   private final PrayerSettingHistoryRepository historyRepository;
   private final PrayerTreeEventRepository treeEventRepository;
+  private final PrayerSeasonEventRepository seasonEventRepository;
   private final AccountRepository accountRepository;
   private final ObjectMapper objectMapper;
 
@@ -64,6 +68,19 @@ public class PrayerSettingService {
         .orElseGet(() -> new PrayerTreeEvent(ecclesiaUid));
   }
 
+  /** 포도 전체 크리스마스 설정. 행이 없으면 꺼진 것으로 본다 */
+  @Transactional(readOnly = true)
+  public PrayerSeasonEvent getChristmas() {
+    return seasonEventRepository.findById(PrayerSeasonEvent.CHRISTMAS)
+        .orElseGet(() -> new PrayerSeasonEvent(PrayerSeasonEvent.CHRISTMAS, false, null, null));
+  }
+
+  /** 지금 크리스마스 기간인지 */
+  @Transactional(readOnly = true)
+  public boolean isChristmas(LocalDateTime now) {
+    return getChristmas().isRunning(now);
+  }
+
   /** 범위(교회 또는 모임)의 설정·트리 이벤트·변경 이력을 모두 지운다 */
   @Transactional
   public void removeAllByScope(Long scopeKey) {
@@ -76,12 +93,19 @@ public class PrayerSettingService {
   @Transactional(readOnly = true)
   public AppSettingResponse appSetting(AccountAuthDTO account) {
     if (!PrayerAccess.isMember(account)) {
-      return toApp(PrayerSetting.defaults(null), new PrayerTreeEvent(null), false);
+      return toApp(PrayerSetting.defaults(null), new PrayerTreeEvent(null), false,
+          christmasValues());
     }
     PrayerSetting setting = getEffective(account.getEcclesiaUid());
     PrayerTreeEvent tree = getTreeEvent(account.getEcclesiaUid());
     boolean canWrite = setting.isEnabled() && PrayerAccess.canParticipate(account, setting);
-    return toApp(setting, tree, canWrite);
+    return toApp(setting, tree, canWrite, christmasValues());
+  }
+
+  private ChristmasValues christmasValues() {
+    PrayerSeasonEvent christmas = getChristmas();
+    return new ChristmasValues(christmas.isRunning(LocalDateTime.now()), christmas.getStartAt(),
+        christmas.getEndAt());
   }
 
   @Transactional(readOnly = true)
@@ -254,9 +278,9 @@ public class PrayerSettingService {
   }
 
   private static AppSettingResponse toApp(PrayerSetting s, PrayerTreeEvent tree,
-      boolean canWrite) {
+      boolean canWrite, ChristmasValues christmas) {
     return new AppSettingResponse(s.isEnabled(), canWrite, s.getAuthorMode(), s.getMaxLength(),
         s.expiryDays(), s.getScopeMode(), s.getResponderVisibility(), s.isCheerEnabled(),
-        toTreeValues(tree));
+        toTreeValues(tree), christmas);
   }
 }

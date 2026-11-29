@@ -613,6 +613,19 @@ class PrayerCardServiceTest {
     assertEquals(50, tree.progress());
   }
 
+  @Test
+  void 크리스마스_기간에는_교회_트리_이벤트가_꺼져_있어도_트리를_보여_준다() {
+    when(settingService.getTreeEvent(ECCLESIA)).thenReturn(new PrayerTreeEvent(ECCLESIA));
+    when(settingService.isChristmas(any())).thenReturn(true);
+    when(cardRepository.findTreeCards(any(), any(), any(), any(), any()))
+        .thenReturn(List.of(card(1L, 50L, 0)));
+    when(cardRepository.countTreeCards(any(), any(), any(), any())).thenReturn(1L);
+
+    TreeResponse tree = service.tree(me);
+
+    assertEquals(1, tree.cards().size());
+  }
+
   // --- 탈퇴 -------------------------------------------------------------------
 
   @Test
