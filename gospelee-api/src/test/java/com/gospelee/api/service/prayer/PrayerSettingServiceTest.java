@@ -17,6 +17,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gospelee.api.dto.prayer.PrayerDTOs.AppSettingResponse;
 import com.gospelee.api.dto.prayer.PrayerDTOs.SettingRequest;
 import com.gospelee.api.dto.prayer.PrayerDTOs.TreeEventRequest;
+import com.gospelee.api.entity.PrayerSeasonEvent;
 import com.gospelee.api.entity.PrayerSetting;
 import com.gospelee.api.entity.PrayerSettingHistory;
 import com.gospelee.api.enums.PrayerEnums.AdminSeesAnon;
@@ -26,6 +27,7 @@ import com.gospelee.api.enums.PrayerEnums.ResponderVisibility;
 import com.gospelee.api.enums.PrayerEnums.ScopeMode;
 import com.gospelee.api.enums.PrayerEnums.WhoCanWrite;
 import com.gospelee.api.repository.jpa.account.AccountRepository;
+import com.gospelee.api.repository.jpa.prayer.PrayerSeasonEventRepository;
 import com.gospelee.api.repository.jpa.prayer.PrayerSettingHistoryRepository;
 import com.gospelee.api.repository.jpa.prayer.PrayerSettingRepository;
 import com.gospelee.api.repository.jpa.prayer.PrayerTreeEventRepository;
@@ -42,6 +44,7 @@ class PrayerSettingServiceTest {
   private PrayerSettingRepository settingRepository;
   private PrayerSettingHistoryRepository historyRepository;
   private PrayerTreeEventRepository treeEventRepository;
+  private PrayerSeasonEventRepository seasonEventRepository;
   private PrayerSettingService service;
 
   @BeforeEach
@@ -49,8 +52,11 @@ class PrayerSettingServiceTest {
     settingRepository = mock(PrayerSettingRepository.class);
     historyRepository = mock(PrayerSettingHistoryRepository.class);
     treeEventRepository = mock(PrayerTreeEventRepository.class);
+    seasonEventRepository = mock(PrayerSeasonEventRepository.class);
+    when(seasonEventRepository.findById(PrayerSeasonEvent.CHRISTMAS)).thenReturn(Optional.empty());
     service = new PrayerSettingService(settingRepository, historyRepository,
-        treeEventRepository, mock(AccountRepository.class), new ObjectMapper());
+        treeEventRepository, seasonEventRepository, mock(AccountRepository.class),
+        new ObjectMapper());
     when(settingRepository.findByEcclesiaUid(ECCLESIA)).thenReturn(Optional.empty());
     when(treeEventRepository.findByEcclesiaUid(ECCLESIA)).thenReturn(Optional.empty());
     when(historyRepository.findTop20ByEcclesiaUidOrderByChangedAtDesc(ECCLESIA))
@@ -96,6 +102,40 @@ class PrayerSettingServiceTest {
 
     assertFalse(response.enabled());
     assertFalse(response.canWrite());
+  }
+
+  @Test
+  void 크리스마스_행이_없으면_꺼짐으로_내려간다() {
+    AppSettingResponse response = service.appSetting(member(1L));
+
+    assertFalse(response.christmas().enabled());
+  }
+
+  @Test
+  void 크리스마스_기간_안이면_켜짐으로_내려간다() {
+    LocalDateTime now = LocalDateTime.now();
+    when(seasonEventRepository.findById(PrayerSeasonEvent.CHRISTMAS)).thenReturn(Optional.of(
+        new PrayerSeasonEvent(PrayerSeasonEvent.CHRISTMAS, true, now.minusDays(1),
+            now.plusDays(1))));
+
+    AppSettingResponse response = service.appSetting(member(1L));
+
+    assertTrue(response.christmas().enabled());
+    assertEquals(now.minusDays(1), response.christmas().startAt());
+  }
+
+  @Test
+  void 크리스마스가_꺼져_있거나_기간_밖이면_꺼짐이다() {
+    LocalDateTime now = LocalDateTime.now();
+    when(seasonEventRepository.findById(PrayerSeasonEvent.CHRISTMAS)).thenReturn(Optional.of(
+        new PrayerSeasonEvent(PrayerSeasonEvent.CHRISTMAS, false, now.minusDays(1),
+            now.plusDays(1))));
+    assertFalse(service.appSetting(member(1L)).christmas().enabled());
+
+    when(seasonEventRepository.findById(PrayerSeasonEvent.CHRISTMAS)).thenReturn(Optional.of(
+        new PrayerSeasonEvent(PrayerSeasonEvent.CHRISTMAS, true, now.plusDays(1),
+            now.plusDays(10))));
+    assertFalse(service.appSetting(member(1L)).christmas().enabled());
   }
 
   @Test
