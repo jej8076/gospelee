@@ -2,6 +2,7 @@ package com.gospelee.api.dto.biblereading;
 
 import com.gospelee.api.entity.AccountBibleReadingGoal;
 import com.gospelee.api.enums.BibleReadingOrderType;
+import com.gospelee.api.enums.BibleReadingSource;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
@@ -33,12 +34,14 @@ public class BibleReadingGoalResponseDTO {
   private String inviteCode;
   private int participantCount;
   private boolean isHost;
+  // 통독 집계에 포함하는 읽기 방법 (READ, SWIPE, WRITE). 직접 체크는 항상 가능
+  private List<String> countSources;
 
   @Builder
   public BibleReadingGoalResponseDTO(Long idx, String title, String rangeType, String orderType,
       List<Integer> customBooks, LocalDate startDate, LocalDate targetDate, Integer targetDays,
       int totalChapters, String status, long daysElapsed, int completedChapters, double progressRate,
-      String inviteCode, int participantCount, boolean isHost) {
+      String inviteCode, int participantCount, boolean isHost, List<String> countSources) {
     this.idx = idx;
     this.title = title;
     this.rangeType = rangeType;
@@ -55,6 +58,7 @@ public class BibleReadingGoalResponseDTO {
     this.inviteCode = inviteCode;
     this.participantCount = participantCount;
     this.isHost = isHost;
+    this.countSources = countSources;
   }
 
   public static BibleReadingGoalResponseDTO fromEntity(AccountBibleReadingGoal entity) {
@@ -109,6 +113,7 @@ public class BibleReadingGoalResponseDTO {
         .inviteCode(entity.getInviteCode())
         .participantCount(participantCount > 0 ? participantCount : 1)
         .isHost(isHost)
+        .countSources(BibleReadingSource.parseGoalSources(entity.getCountSources()))
         .build();
   }
 }

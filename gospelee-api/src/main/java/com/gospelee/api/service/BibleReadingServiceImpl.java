@@ -14,7 +14,10 @@ import com.gospelee.api.entity.Account;
 import com.gospelee.api.entity.AccountBibleRead;
 import com.gospelee.api.entity.AccountBibleReadingGoal;
 import com.gospelee.api.entity.AccountBibleReadingGoalMember;
+import com.gospelee.api.dto.biblereading.BibleReadingAutoCheckRequestDTO;
+import com.gospelee.api.dto.biblereading.BibleReadingAutoCheckResultDTO;
 import com.gospelee.api.enums.BibleReadingOrderType;
+import com.gospelee.api.enums.BibleReadingSource;
 import com.gospelee.api.enums.BibleReadingRangeType;
 import com.gospelee.api.repository.jpa.account.AccountBibleReadRepository;
 import com.gospelee.api.repository.jpa.account.AccountBibleReadingGoalMemberRepository;
@@ -42,6 +45,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Slf4j
@@ -124,6 +128,7 @@ public class BibleReadingServiceImpl implements BibleReadingService {
         .totalChapters(totalChapters)
         .status("PROGRESS")
         .inviteCode(inviteCode)
+        .countSources(resolveGoalSources(request.getCountSources()))
         .build();
 
     AccountBibleReadingGoal savedGoal = goalRepository.save(goal);
@@ -358,6 +363,7 @@ public class BibleReadingServiceImpl implements BibleReadingService {
         .hostName(hostName)
         .inviteCode(inviteCode)
         .isAlreadyJoined(isAlreadyJoined)
+        .countSources(BibleReadingSource.parseGoalSources(goal.getCountSources()))
         .build();
   }
 
@@ -492,6 +498,19 @@ public class BibleReadingServiceImpl implements BibleReadingService {
       throw new IllegalStateException("진행 중인 통독 목표가 없습니다. 목표를 먼저 생성해주세요.");
     }
 
+    // 체크한 곳. 그냥 읽기 버튼(READ)은 그 통독표가 그냥 읽기를 포함할 때만 허용, 통독표 화면(MANUAL)은 항상 허용
+    BibleReadingSource source = BibleReadingSource.fromCode(request.getSource(), BibleReadingSource.MANUAL);
+    if (source != BibleReadingSource.MANUAL && source != BibleReadingSource.READ) {
+      source = BibleReadingSource.MANUAL;
+    }
+    if (source == BibleReadingSource.READ) {
+      AccountBibleReadingGoal targetGoal = goalRepository.findById(goalIdx)
+          .orElseThrow(() -> new NoSuchElementException("통독 목표를 찾을 수 없습니다."));
+      if (!targetGoal.countsSource(BibleReadingSource.READ)) {
+        throw new IllegalStateException("이 통독표는 그냥 읽기를 집계하지 않습니다.");
+      }
+    }
+
     String action = request.getAction() != null ? request.getAction().toUpperCase() : "READ";
 
     if ("UNREAD".equals(action)) {
@@ -517,6 +536,7 @@ public class BibleReadingServiceImpl implements BibleReadingService {
               .book(book)
               .chapter(chapter)
               .readDate(readDate)
+              .source(source.name())
               .build();
           readRepository.save(readRecord);
         }
@@ -530,6 +550,66 @@ public class BibleReadingServiceImpl implements BibleReadingService {
         }
       });
     }
+  }
+
+  @Override
+  @Transactional
+  public List<BibleReadingAutoCheckResultDTO> autoCheck(BibleReadingAutoCheckRequestDTO request) {
+    AccountAuthDTO account = AuthenticatedUserUtils.getAuthenticatedUserOrElseThrow();
+    BibleReadingSource source = BibleReadingSource.fromCode(request.getSource(), null);
+    // 앱이 자동 체크할 수 있는 방법은 스와이프뿐이다 (필사는 서버가 필사 저장 때 처리)
+    if (source != BibleReadingSource.SWIPE) {
+      throw new IllegalArgumentException("자동 체크할 수 없는 읽기 방법입니다: " + request.getSource());
+    }
+    return autoCheck(account.getUid(), request.getBook(), request.getChapter(), source);
+  }
+
+  @Override
+  // 필사 저장 등 다른 서비스에서 부를 때 실패가 그쪽 트랜잭션을 망치지 않도록 따로 커밋한다
+  @Transactional(propagation = Propagation.REQUIRES_NEW)
+  public List<BibleReadingAutoCheckResultDTO> autoCheck(Long accountUid, int book, int chapter,
+      BibleReadingSource source) {
+    List<BibleReadingAutoCheckResultDTO> results = new ArrayList<>();
+    if (book < 1 || book > 66 || chapter < 1 || chapter > BibleUtils.getChaptersByBook(book)) {
+      return results;
+    }
+
+    // 진행 중인 통독표 중 이 방법을 포함하고, 이 책이 범위 안에 있는 통독표에만 기록한다
+    for (AccountBibleReadingGoal goal : getActiveGoalsForUser(accountUid)) {
+      if (!goal.countsSource(source) || !getTargetBooksForGoal(goal).contains(book)) {
+        continue;
+      }
+      boolean exists = readRepository
+          .findFirstByAccountUidAndGoalIdxAndBookAndChapter(accountUid, goal.getIdx(), book, chapter)
+          .isPresent();
+      if (!exists) {
+        readRepository.save(AccountBibleRead.builder()
+            .accountUid(accountUid)
+            .goalIdx(goal.getIdx())
+            .cate(BibleUtils.getCateByBook(book))
+            .book(book)
+            .chapter(chapter)
+            .readDate(LocalDate.now())
+            .source(source.name())
+            .build());
+        checkAndCompleteGoalIfFinished(accountUid, goal);
+      }
+      results.add(new BibleReadingAutoCheckResultDTO(goal.getIdx(), goal.getTitle(), !exists));
+    }
+    return results;
+  }
+
+  /** 새 통독표에 저장할 읽기 방법. 요청에 없으면(구버전 앱 포함) 모두 포함 */
+  private String resolveGoalSources(List<String> requested) {
+    String sources = BibleReadingSource.toGoalSources(requested);
+    if (sources == null) {
+      return BibleReadingSource.DEFAULT_GOAL_SOURCES;
+    }
+    if (sources.isEmpty()) {
+      // 하나도 고르지 않으면 통독표 화면의 직접 체크만으로 기록한다
+      return "";
+    }
+    return sources;
   }
 
   private void checkAndCompleteGoalIfFinished(Long accountUid, AccountBibleReadingGoal goal) {

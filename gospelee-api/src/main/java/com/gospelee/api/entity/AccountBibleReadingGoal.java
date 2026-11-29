@@ -2,6 +2,7 @@ package com.gospelee.api.entity;
 
 import com.gospelee.api.entity.common.EditInfomation;
 import com.gospelee.api.enums.BibleReadingOrderType;
+import com.gospelee.api.enums.BibleReadingSource;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -66,10 +67,14 @@ public class AccountBibleReadingGoal extends EditInfomation {
   @Column(name = "invite_code", unique = true, length = 32)
   private String inviteCode;
 
+  // 통독 집계에 포함할 읽기 방법 (쉼표 구분: READ, SWIPE, WRITE). 직접 체크(MANUAL)는 항상 허용
+  @Column(name = "count_sources", nullable = false, length = 50)
+  private String countSources;
+
   @Builder
   public AccountBibleReadingGoal(Long idx, Long accountUid, String title, String rangeType,
       String customBooks, String orderType, LocalDate startDate, LocalDate targetDate, Integer targetDays,
-      int totalChapters, String status, String inviteCode) {
+      int totalChapters, String status, String inviteCode, String countSources) {
     this.idx = idx;
     this.accountUid = accountUid;
     this.title = title;
@@ -82,6 +87,15 @@ public class AccountBibleReadingGoal extends EditInfomation {
     this.totalChapters = totalChapters;
     this.status = status != null ? status : "PROGRESS";
     this.inviteCode = inviteCode;
+    this.countSources = countSources != null ? countSources : BibleReadingSource.DEFAULT_GOAL_SOURCES;
+  }
+
+  /** 이 통독표가 해당 읽기 방법을 집계에 포함하는지. 직접 체크(MANUAL)는 항상 포함 */
+  public boolean countsSource(BibleReadingSource source) {
+    if (source == BibleReadingSource.MANUAL) {
+      return true;
+    }
+    return BibleReadingSource.parseGoalSources(countSources).contains(source.name());
   }
 
   public void complete() {

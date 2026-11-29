@@ -1,5 +1,7 @@
 package com.gospelee.api.controller;
 
+import com.gospelee.api.dto.biblereading.BibleReadingAutoCheckRequestDTO;
+import com.gospelee.api.dto.biblereading.BibleReadingAutoCheckResultDTO;
 import com.gospelee.api.dto.biblereading.BibleReadingCalendarDTO;
 import com.gospelee.api.dto.biblereading.BibleReadingCheckRequestDTO;
 import com.gospelee.api.dto.biblereading.BibleReadingGoalRequestDTO;
@@ -78,6 +80,18 @@ public class BibleReadingController {
       @RequestBody @Valid BibleReadingCheckRequestDTO request) {
     bibleReadingService.checkChapters(request);
     return ResponseEntity.ok(ResponseDTO.of("100", "성공"));
+  }
+
+  /**
+   * 읽기 방법의 자동 체크 (스와이프하여 읽기에서 장의 마지막 절이 보였을 때).
+   * 이 방법을 포함하는 진행 중 통독표에만 기록하고, 체크된 통독표 목록을 돌려준다
+   */
+  @PostMapping("/auto")
+  public ResponseEntity<DataResponseDTO<List<BibleReadingAutoCheckResultDTO>>> autoCheck(
+      @RequestBody @Valid BibleReadingAutoCheckRequestDTO request) {
+    return ResponseEntity.ok(
+        DataResponseDTO.of("100", "성공", bibleReadingService.autoCheck(request))
+    );
   }
 
   /**

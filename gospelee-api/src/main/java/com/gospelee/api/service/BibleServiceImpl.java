@@ -7,6 +7,7 @@ import com.gospelee.api.dto.bible.BookStatDTO;
 import com.gospelee.api.entity.Account;
 import com.gospelee.api.entity.AccountBibleWrite;
 import com.gospelee.api.entity.Bible;
+import com.gospelee.api.enums.BibleReadingSource;
 import com.gospelee.api.repository.jpa.account.AccountBibleWriteRepository;
 import com.gospelee.api.repository.jpa.account.AccountRepository;
 import com.gospelee.api.repository.jpa.bible.BibleRepository;
@@ -16,8 +17,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+@Slf4j
 @Service
 public class BibleServiceImpl implements BibleService {
 
@@ -52,11 +55,15 @@ public class BibleServiceImpl implements BibleService {
 
   private final AccountBibleWriteRepository accountBibleWriteRepository;
 
+  private final BibleReadingService bibleReadingService;
+
   public BibleServiceImpl(AccountRepository accountRepository, BibleRepository bibleRepository,
-      AccountBibleWriteRepository accountBibleWriteRepository) {
+      AccountBibleWriteRepository accountBibleWriteRepository,
+      BibleReadingService bibleReadingService) {
     this.accountRepository = accountRepository;
     this.bibleRepository = bibleRepository;
     this.accountBibleWriteRepository = accountBibleWriteRepository;
+    this.bibleReadingService = bibleReadingService;
   }
 
   @Override
@@ -81,7 +88,17 @@ public class BibleServiceImpl implements BibleService {
   public Optional<AccountBibleWrite> saveBibleWrite(AccountBibleWriteDTO bibleWriteDTO) {
     AccountAuthDTO account = AuthenticatedUserUtils.getAuthenticatedUserOrElseThrow();
     // 중복 체크 없이 단순 저장 (같은 book/chapter라도 새 레코드로 저장)
-    return Optional.of(accountBibleWriteRepository.save(bibleWriteDTO.toEntity(account.getUid())));
+    AccountBibleWrite saved = accountBibleWriteRepository.save(bibleWriteDTO.toEntity(account.getUid()));
+
+    // 필사를 포함하는 진행 중 통독표에 이 장을 자동 체크한다. 실패해도 필사 저장은 그대로 둔다
+    try {
+      bibleReadingService.autoCheck(account.getUid(), saved.getBook(), saved.getChapter(),
+          BibleReadingSource.WRITE);
+    } catch (Exception e) {
+      log.warn("필사 → 통독 자동 체크 실패 account={} book={} chapter={}", account.getUid(),
+          saved.getBook(), saved.getChapter(), e);
+    }
+    return Optional.of(saved);
   }
 
   @Override
