@@ -1,6 +1,7 @@
 package com.gospelee.api.dto.biblereading;
 
 import java.time.LocalDate;
+import java.util.List;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -24,12 +25,14 @@ public class BibleReadingGoalInviteInfoDTO {
   private String hostName;
   private String inviteCode;
   private boolean isAlreadyJoined;
+  // 통독 집계에 포함하는 읽기 방법 (READ, SWIPE, WRITE)
+  private List<String> countSources;
 
   @Builder
   public BibleReadingGoalInviteInfoDTO(Long goalIdx, String title, String rangeType,
       String rangeTypeLabel, String orderType, String orderTypeLabel, LocalDate startDate,
       LocalDate targetDate, Integer targetDays, int totalChapters, int participantCount,
-      String hostName, String inviteCode, boolean isAlreadyJoined) {
+      String hostName, String inviteCode, boolean isAlreadyJoined, List<String> countSources) {
     this.goalIdx = goalIdx;
     this.title = title;
     this.rangeType = rangeType;
@@ -44,5 +47,6 @@ public class BibleReadingGoalInviteInfoDTO {
     this.hostName = hostName;
     this.inviteCode = inviteCode;
     this.isAlreadyJoined = isAlreadyJoined;
+    this.countSources = countSources;
   }
 }

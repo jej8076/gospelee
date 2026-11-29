@@ -29,13 +29,17 @@ public class BibleReadingCheckRequestDTO {
   // 캘린더 읽은 일자 (null이면 오늘)
   private LocalDate readDate;
 
+  // 체크한 곳: MANUAL(통독표 화면, 기본값) 또는 READ(그냥 읽기 버튼)
+  private String source;
+
   @Builder
   public BibleReadingCheckRequestDTO(Long goalIdx, Integer book, List<Integer> chapters,
-      String action, LocalDate readDate) {
+      String action, LocalDate readDate, String source) {
     this.goalIdx = goalIdx;
     this.book = book;
     this.chapters = chapters;
     this.action = action;
     this.readDate = readDate;
+    this.source = source;
   }
 }

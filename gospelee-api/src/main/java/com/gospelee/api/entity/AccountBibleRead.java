@@ -55,9 +55,13 @@ public class AccountBibleRead extends EditInfomation {
   @Column(name = "read_date", nullable = false)
   private LocalDate readDate;
 
+  // 읽은 방법: MANUAL, READ, SWIPE, WRITE (BibleReadingSource)
+  @Column(nullable = false, length = 10)
+  private String source;
+
   @Builder
   public AccountBibleRead(Long idx, Long accountUid, Long goalIdx, int cate, int book,
-      int chapter, LocalDate readDate) {
+      int chapter, LocalDate readDate, String source) {
     this.idx = idx;
     this.accountUid = accountUid;
     this.goalIdx = goalIdx;
@@ -65,5 +69,6 @@ public class AccountBibleRead extends EditInfomation {
     this.book = book;
     this.chapter = chapter;
     this.readDate = readDate != null ? readDate : LocalDate.now();
+    this.source = source != null ? source : "MANUAL";
   }
 }

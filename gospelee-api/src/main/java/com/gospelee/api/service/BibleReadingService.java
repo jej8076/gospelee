@@ -5,6 +5,9 @@ import com.gospelee.api.dto.biblereading.BibleReadingCheckRequestDTO;
 import com.gospelee.api.dto.biblereading.BibleReadingGoalRequestDTO;
 import com.gospelee.api.dto.biblereading.BibleReadingGoalResponseDTO;
 import com.gospelee.api.dto.biblereading.BibleReadingStatusResponseDTO;
+import com.gospelee.api.dto.biblereading.BibleReadingAutoCheckRequestDTO;
+import com.gospelee.api.dto.biblereading.BibleReadingAutoCheckResultDTO;
+import com.gospelee.api.enums.BibleReadingSource;
 import java.util.List;
 
 public interface BibleReadingService {
@@ -23,6 +26,13 @@ public interface BibleReadingService {
 
   // 장 다중 읽음 / 해제 처리
   void checkChapters(BibleReadingCheckRequestDTO request);
+
+  /** 앱의 자동 체크 (스와이프에서 장의 마지막 절이 보임). 체크된 통독표 목록을 돌려준다 */
+  List<BibleReadingAutoCheckResultDTO> autoCheck(BibleReadingAutoCheckRequestDTO request);
+
+  /** 서버 내부 자동 체크 (필사 저장 등). 이 방법을 포함하는 진행 중 통독표에만 기록 */
+  List<BibleReadingAutoCheckResultDTO> autoCheck(Long accountUid, int book, int chapter,
+      BibleReadingSource source);
 
   // 통독 전체 현황 및 진도율 조회 (기본)
   BibleReadingStatusResponseDTO getStatus();
