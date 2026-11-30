@@ -11,11 +11,14 @@ server:
 cors:
   allowed-origins:
     - https://admin.po-do.org
+    - https://admin.podo.gospelee.com
 
 session:
   cookie:
     name: SESSION
     domain: .po-do.org
+    domains:            # 요청 주소에 맞는 것을 고른다 (도메인 옮기는 동안 옛·새 주소 모두)
+      - .podo.gospelee.com
     secure: true
     same-site: None
     max-age: 604800
